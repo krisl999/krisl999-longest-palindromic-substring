@@ -26,6 +26,10 @@ const cases = [
   ["x\nxx\nxy\nxyx\n", "1\n2\n1\n3\n"],
   ["a".repeat(5000) + "\n", "5000\n"],
   ["ab".repeat(2500) + "\n", "4999\n"],
+  // Whole-line palindromes (odd/even) hit the early return; the short
+  // lines after a long one guard the reused scratch radius array.
+  ["abcba\nabba\nab\na\n", "5\n4\n1\n1\n"],
+  ["a".repeat(3000) + "\nxy\n" + "b".repeat(2999) + "\nzz\n", "3000\n1\n2999\n2\n"],
 ];
 for (const [input, expected] of cases) {
   const got = run(input);

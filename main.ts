@@ -5,13 +5,19 @@
 // Local mode (no /input): reads stdin, writes stdout.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 
+// One scratch radius array reused for every line and for both Manacher
+// passes (the even pass fully recomputes it), grown only when a longer
+// line arrives. Avoids two Int32Array allocations per input line.
+let scratch = new Int32Array(1024);
+
 function longestPalindrome(buf, start, end) {
   const n = end - start;
   if (n <= 1) return n;
   let best = 1;
+  if (scratch.length < n) scratch = new Int32Array(n);
 
   // Odd-length palindromes: d1[i] = radius count centred at i.
-  const d1 = new Int32Array(n);
+  const d1 = scratch;
   let l = 0;
   let r = -1;
   for (let i = 0; i < n; i++) {
@@ -31,8 +37,11 @@ function longestPalindrome(buf, start, end) {
     }
   }
 
+  // Whole line is already a palindrome; nothing can beat n.
+  if (best === n) return best;
+
   // Even-length palindromes: d2[i] = radius count centred between i-1 and i.
-  const d2 = new Int32Array(n);
+  const d2 = scratch;
   l = 0;
   r = -1;
   for (let i = 0; i < n; i++) {
@@ -58,13 +67,12 @@ function longestPalindrome(buf, start, end) {
 function solve(data) {
   const answers = [];
   let lineStart = 0;
-  for (let i = 0; i < data.length; i++) {
-    if (data[i] === 10) {
-      // LF ends a line; an empty line answers 0. Nothing after the
-      // final LF is a line, so no extra answer is written for it.
-      answers.push(longestPalindrome(data, lineStart, i));
-      lineStart = i + 1;
-    }
+  // Buffer.indexOf scans for LF in native code instead of a JS byte loop.
+  for (let i = data.indexOf(10, lineStart); i !== -1; i = data.indexOf(10, lineStart)) {
+    // LF ends a line; an empty line answers 0. Nothing after the
+    // final LF is a line, so no extra answer is written for it.
+    answers.push(longestPalindrome(data, lineStart, i));
+    lineStart = i + 1;
   }
   if (lineStart < data.length) {
     // Defensive: the brief guarantees a trailing LF, but answer a
